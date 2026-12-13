@@ -1,0 +1,92 @@
+﻿<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VMix Lite - Clean Output</title>
+  <style>
+    html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+    #video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+    #topVideo{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:transparent;pointer-events:none;z-index:3}
+    #hint{position:fixed;bottom:10px;left:10px;color:rgba(255,255,255,.25);font:12px sans-serif;display:none}
+  </style>
+</head>
+<body>
+  <video id="video" autoplay playsinline></video>
+  <div id="domLayer" style="position:fixed;inset:0;pointer-events:none;z-index:2;"></div>
+  <video id="topVideo" autoplay playsinline muted></video>
+  <div id="hint">Clean Output</div>
+  <script>
+    (() => {
+      const video = document.getElementById('video');
+      const topVideo = document.getElementById('topVideo');
+      const hint = document.getElementById('hint');
+    const domLayer = document.getElementById('domLayer');
+      const domItems = new Map();
+      const api = {
+        setStream(stream) {
+          if (video.srcObject !== stream) video.srcObject = stream;
+          video.muted = false;
+          video.volume = 1;
+          video.play().catch(()=>{});
+        },
+        setTopStream(stream) {
+          if (topVideo.srcObject !== stream) topVideo.srcObject = stream;
+          topVideo.muted = true;
+          topVideo.play().catch(()=>{});
+        },
+        clear() { video.pause(); video.srcObject = null; topVideo.pause(); topVideo.srcObject = null; },
+        setVolume(v){ video.volume = Math.max(0, Math.min(1, Number(v))); video.muted = video.volume === 0; },
+        getVideo(){ return video; },
+        setSize(w,h){ document.documentElement.style.setProperty('--w', w); document.documentElement.style.setProperty('--h', h); },
+        setOverlayItems(items){
+          const seen = new Set();
+          (items||[]).forEach(item => {
+            seen.add(item.id);
+            let wrap = domItems.get(item.id);
+            if (!wrap) {
+              wrap = document.createElement('div');
+              wrap.style.position='absolute';
+              wrap.style.overflow='hidden';
+              wrap.style.pointerEvents='auto';
+              const iframe = document.createElement('iframe');
+              iframe.style.width='100%';
+              iframe.style.height='100%';
+              iframe.style.border='0';
+              iframe.style.background='#000';
+              iframe.setAttribute('sandbox','allow-same-origin allow-scripts allow-forms allow-popups allow-presentation');
+              iframe.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+              wrap.appendChild(iframe);
+              domLayer.appendChild(wrap);
+              domItems.set(item.id, wrap);
+            }
+            wrap.style.left = (item.x||0) + 'px';
+            wrap.style.top = (item.y||0) + 'px';
+            wrap.style.width = (item.w||0) + 'px';
+            wrap.style.height = (item.h||0) + 'px';
+            wrap.style.transformOrigin = 'center center';
+            wrap.style.transform = (item.xf && item.xf.transform) || '';
+            wrap.style.clipPath = (item.xf && item.xf.clipPath) || '';
+            const iframe = wrap.firstChild;
+            if (iframe && item.url && iframe.dataset.url !== item.url) { iframe.dataset.url = item.url; iframe.src = item.url; }
+          });
+          for (const [id, wrap] of domItems.entries()) {
+            if (!seen.has(id)) { wrap.remove(); domItems.delete(id); }
+          }
+        }
+      };
+      function register(){
+        if (window.opener && !window.opener.closed && window.opener.__outputReady) {
+          window.opener.__outputReady(api);
+          hint.style.display = 'block';
+          hint.textContent = 'Connected';
+          setTimeout(()=> hint.style.display='none', 1200);
+        }
+      }
+      window.addEventListener('click', ()=> video.play().catch(()=>{}));
+      window.addEventListener('beforeunload', ()=> { try { window.opener && window.opener.__outputClosed && window.opener.__outputClosed(); } catch {} });
+      register(); setTimeout(register,300); setTimeout(register,1000);
+    })();
+  </script>
+</body>
+</html>

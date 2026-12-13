@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VMix Lite — MultiView</title>
+<style>
+  *{box-sizing:border-box}
+  :root{--bg:#080b10;--panel:#121923;--line:#2b3a4d;--text:#e8eef7;--muted:#9db0c6;
+        --pgm:#e04a4a;--pvw:#3ad15f;--off:#3a4d63}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}
+  header{position:sticky;top:0;z-index:5;background:rgba(8,11,16,.97);border-bottom:1px solid var(--line);
+         padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  h1{margin:0;font-size:15px}
+  .pill{padding:4px 9px;border-radius:999px;background:#243244;border:1px solid #36506d;font-size:11px;white-space:nowrap}
+  .pill.on{background:#3a1d1d;border-color:#a04a4a;color:#ffd0d0}
+  .pill.ok{background:#183a29;border-color:#2f7a57;color:#b9f0d2}
+  .spacer{flex:1}
+  .seg{display:flex;gap:4px}
+  .seg button{background:#273548;color:var(--text);border:1px solid #3a4d63;border-radius:6px;
+              padding:5px 11px;font-size:12px;cursor:pointer}
+  .seg button.on{background:#1f67c7;border-color:#3a8dff;font-weight:700}
+  main{padding:10px;display:flex;flex-direction:column;gap:10px}
+
+  .big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cell{position:relative;background:#000;border:2px solid var(--off);border-radius:6px;overflow:hidden;aspect-ratio:16/9}
+  .cell img{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+  .cell .tag{position:absolute;top:0;right:0;font-size:11px;font-weight:700;padding:3px 8px;border-radius:0 0 0 6px}
+  .cell .nm{position:absolute;bottom:0;left:0;right:0;font-size:12px;padding:4px 8px;
+            background:linear-gradient(transparent,rgba(0,0,0,.85));text-align:center}
+  .cell.pgm{border-color:var(--pgm);box-shadow:0 0 12px rgba(224,74,74,.45)}
+  .cell.pgm .tag{background:var(--pgm);color:#fff}
+  .cell.pvw{border-color:var(--pvw);box-shadow:0 0 12px rgba(58,209,95,.4)}
+  .cell.pvw .tag{background:var(--pvw);color:#04240f}
+
+  h2{font-size:12px;color:#cfe0f4;margin:6px 0 6px;font-weight:700}
+  .grid{display:grid;gap:8px;grid-template-columns:repeat(4,1fr)}
+  .grid.g9{grid-template-columns:repeat(3,1fr)}
+  .grid.g16{grid-template-columns:repeat(4,1fr)}
+  .grid .cell{cursor:pointer}
+  .grid .cell:active{filter:brightness(1.2)}
+  .empty{color:var(--muted);font-size:12px;padding:8px}
+
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:var(--panel);border:1px solid var(--off);border-radius:6px;padding:6px 9px;
+        font-size:12px;display:flex;gap:7px;align-items:center;min-width:130px}
+  .chip b{font-weight:400;color:var(--muted);font-size:10px;display:block}
+  .chip .dot{width:9px;height:9px;border-radius:50%;background:var(--off);flex:none}
+  .chip.pgm{border-color:var(--pgm)} .chip.pgm .dot{background:var(--pgm);box-shadow:0 0 6px var(--pgm)}
+  .chip.pvw{border-color:var(--pvw)} .chip.pvw .dot{background:var(--pvw);box-shadow:0 0 6px var(--pvw)}
+  .chip.muted{opacity:.55;text-decoration:line-through}
+  .ov{display:flex;gap:6px;flex-wrap:wrap}
+  .ov span{padding:5px 10px;border-radius:6px;background:#1b2532;border:1px solid var(--off);font-size:12px}
+  .ov span.on{background:#1d5a3a;border-color:#3a9b68;color:#d6ffe8;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>MultiView</h1>
+  <span id="mTrans" class="pill">انتقال: —</span>
+  <span id="mRec" class="pill">تسجيل: —</span>
+  <span id="mStream" class="pill">بث: —</span>
+  <span id="mFtb" class="pill">FTB: —</span>
+  <span id="mSize" class="pill">—</span>
+  <span id="mAudio" class="pill">صوت: —</span>
+  <span class="spacer"></span>
+  <div class="seg" id="seg">
+    <button data-n="4" class="on">4</button>
+    <button data-n="9">9</button>
+    <button data-n="16">16</button>
+  </div>
+  <span id="mAge" class="pill">بانتظار الاستوديو…</span>
+</header>
+
+<main>
+  <div class="big">
+    <div class="cell pgm" id="cPgm">
+      <img id="imgPgm" alt="program" />
+      <span class="tag">PROGRAM</span>
+      <span class="nm" id="nmPgm">—</span>
+    </div>
+    <div class="cell pvw" id="cPvw">
+      <img id="imgPvw" alt="preview" />
+      <span class="tag">PREVIEW</span>
+      <span class="nm" id="nmPvw">—</span>
+    </div>
+  </div>
+
+  <div>
+    <h2>المشاهد — اضغط أي مربع لمعاينته في Preview</h2>
+    <div class="grid g9" id="scenes"></div>
+  </div>
+
+  <div>
+    <h2>المصادر (Tally)</h2>
+    <div class="chips" id="inputs"><span class="empty">لا توجد مصادر</span></div>
+  </div>
+
+  <div>
+    <h2>Overlays</h2>
+    <div class="ov" id="overlays"><span class="empty" style="border:none;background:none;padding:0">—</span></div>
+  </div>
+</main>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  let cells = 9;
+  let lastScenes = [];
+
+  function setPill(id, text, cls){
+    const el = $(id); if (!el) return;
+    el.textContent = text;
+    el.className = 'pill' + (cls ? ' ' + cls : '');
+  }
+
+  function render(p){
+    lastScenes = p.scenes || [];
+    const m = p.meta || {};
+    setPill('mTrans', 'انتقال: ' + (m.transition || '—'));
+    setPill('mRec', 'تسجيل: ' + (m.recording ? 'يعمل' : 'متوقف'), m.recording ? 'on' : '');
+    setPill('mStream', 'بث: ' + (m.streaming ? 'يعمل' : 'متوقف'), m.streaming ? 'on' : '');
+    setPill('mFtb', 'FTB: ' + (m.ftb ? 'مفعّل' : 'متوقف'), m.ftb ? 'on' : '');
+    setPill('mSize', (m.w||0) + '×' + (m.h||0) + ' @' + (m.fps||0) + 'fps');
+    setPill('mAudio', 'صوت: ' + (m.audioOn ? 'مفعّل' : 'مطفأ'), m.audioOn ? 'ok' : '');
+
+    const age = m.updatedAt ? Math.round((Date.now() - m.updatedAt) / 1000) : null;
+    setPill('mAge', age === null ? 'بانتظار…' : ('محدّث قبل ' + age + 'ث'), (age !== null && age <= 5) ? 'ok' : '');
+
+    if (p.program) $('imgPgm').src = p.program;
+    if (p.preview) $('imgPvw').src = p.preview;
+
+    const pvw = lastScenes.find(s => s.pvw);
+    const pgm = lastScenes.find(s => s.pgm);
+    $('nmPgm').textContent = pgm ? pgm.name : '—';
+    $('nmPvw').textContent = pvw ? pvw.name : '—';
+
+    renderScenes();
+    renderInputs(p.inputs || []);
+    renderOverlays(p.overlays || []);
+  }
+
+  function renderScenes(){
+    const box = $('scenes');
+    box.className = 'grid' + (cells === 4 ? '' : cells === 9 ? ' g9' : ' g16');
+    box.innerHTML = '';
+    const shown = lastScenes.slice(0, cells);
+    if (!shown.length) { box.innerHTML = '<span class="empty">لا توجد مشاهد</span>'; return; }
+    for (const s of shown){
+      const c = document.createElement('div');
+      c.className = 'cell' + (s.pgm ? ' pgm' : s.pvw ? ' pvw' : '');
+      const img = document.createElement('img');
+      img.alt = s.name || '';
+      if (s.thumb) img.src = s.thumb;
+      else if (s.pgm && $('imgPgm').src) img.src = $('imgPgm').src;
+      else if (s.pvw && $('imgPvw').src) img.src = $('imgPvw').src;
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = s.pgm ? 'PGM' : (s.pvw ? 'PVW' : '');
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = (s.name || '') + (s.layers ? ' · ' + s.layers : '');
+      c.append(img, tag, nm);
+      c.title = s.pgm ? 'على الهواء' : (s.pvw ? 'في المعاينة' : 'اضغط للمعاينة');
+      if (typeof s.i === 'number') c.onclick = function(){ send('scene', { index: s.i }); };
+      box.appendChild(c);
+    }
+  }
+
+  function renderInputs(list){
+    const box = $('inputs');
+    box.innerHTML = '';
+    if (!list.length) { box.innerHTML = '<span class="empty">لا توجد مصادر</span>'; return; }
+    for (const i of list){
+      const c = document.createElement('div');
+      c.className = 'chip' + (i.inProgram ? ' pgm' : i.inPreview ? ' pvw' : '') + (i.muted ? ' muted' : '');
+      const dot = document.createElement('i'); dot.className = 'dot';
+      const t = document.createElement('div');
+      t.innerHTML = '<b>' + esc(i.type) + (i.hasAudio ? ' · صوت' : '') + '</b>' + esc(i.name);
+      c.append(dot, t);
+      c.title = i.inProgram ? 'على الهواء' : (i.inPreview ? 'في المعاينة' : 'خارج المشهد');
+      box.appendChild(c);
+    }
+  }
+
+  function renderOverlays(list){
+    const box = $('overlays');
+    box.innerHTML = '';
+    if (!list.length) { box.innerHTML = '<span class="empty">—</span>'; return; }
+    for (const o of list){
+      const s = document.createElement('span');
+      s.className = o.active ? 'on' : '';
+      s.textContent = 'Overlay ' + o.id + (o.active ? ' ✓' : '');
+      box.appendChild(s);
+    }
+  }
+
+  function send(action, args){
+    fetch('/api/control', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ action, args: args || {} })
+    }).catch(function(){});
+  }
+
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  $('seg').addEventListener('click', function(e){
+    const b = e.target.closest('button'); if (!b) return;
+    cells = Number(b.dataset.n) || 9;
+    [...$('seg').querySelectorAll('button')].forEach(x => x.classList.toggle('on', x === b));
+    renderScenes();
+  });
+
+  window.addEventListener('message', function(ev){
+    const d = ev.data;
+    if (!d || d.type !== 'vmix-multiview' || !d.payload) return;
+    render(d.payload);
+  });
+
+  // Also listen on a BroadcastChannel so this page works when opened by hand in
+  // any tab (no window.open handle needed), and ping the studio to start the feed.
+  if ('BroadcastChannel' in window) {
+    const bc = new BroadcastChannel('vmix-multiview');
+    bc.onmessage = function(ev){
+      const d = ev.data;
+      if (d && d.type === 'vmix-multiview' && d.payload) render(d.payload);
+    };
+  }
+  function hello(){ send('multiviewHello'); }
+  hello();
+  setInterval(hello, 3000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,471 @@
+﻿<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VMix Lite Web - Studio</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" title="مكسر فيديو ويب: مصادر، مشاهد/طبقات، Mixer، انتقالات، إخراج HDMI، تسجيل، RTMP">
+      <h1>VMix Lite</h1><span class="sub">Studio</span>
+    </div>
+    <div class="top-actions">
+      <!-- One button per function: the color carries the state, the old pills are
+           kept hidden so the rest of the app keeps updating them unchanged. -->
+      <button id="btnOpenOutput" class="btn primary iconbtn" title="الإخراج النظيف (HDMI) — أحمر = متوقف، أخضر = متصل"><span class="ic">🖥️</span><span class="lbl">إخراج</span></button>
+      <span id="outputStatus" class="pill bad sr-only" aria-hidden="true">الإخراج: متوقف</span>
+
+      <button id="btnEnableAudio" class="btn iconbtn muted" title="محرك الصوت — اضغط للتفعيل"><span class="ic">🔇</span><span class="lbl">صوت</span></button>
+      <span id="audioEngineStatus" class="pill sr-only" aria-hidden="true">الصوت: متوقف</span>
+
+      <button id="btnRecTop" class="btn danger" title="بدء/إيقاف التسجيل بصيغة MP4 — يسألك عن مكان الحفظ"><span class="ic">●</span><span class="lbl">تسجيل</span></button>
+
+      <span id="remoteDot" class="dot" title="ريموت: غير متصل"></span>
+      <span id="controlStatus" class="pill sr-only" aria-hidden="true">ريموت: —</span>
+
+      <span id="perfStat" class="pill perf" title="أداء محرّك الرسم">⚡ —</span>
+
+      <nav class="quick-nav in-header" id="quickNav" aria-label="تنقّل سريع بين اللوحات">
+        <details class="qn-menu" id="qnMenu">
+          <summary class="qnav accent" title="كل اللوحات + أوضاع المساحة">☰ اللوحات ▾</summary>
+          <div class="qn-pop">
+            <button class="qn-item" data-jump="sources">1) المصادر</button>
+            <button class="qn-item" data-jump="scenes">2) المشاهد والطبقات</button>
+            <button class="qn-item" data-jump="overlays">2.5) Overlays</button>
+            <button class="qn-item" data-jump="gt">2.6) الجرافيك (GT)</button>
+            <button class="qn-item" data-jump="audio">3) الصوت</button>
+            <button class="qn-item" data-jump="stream">4) البث والتسجيل</button>
+            <button class="qn-item" data-jump="controllers">5) الكنترولر</button>
+            <button class="qn-item" data-jump="notes">ملاحظات HDMI</button>
+            <div class="qn-sep"></div>
+            <button id="btnPanelsExpand" class="qn-item" title="Alt+E">فتح كل اللوحات</button>
+            <button id="btnPanelsCollapse" class="qn-item" title="Alt+0">طيّ كل اللوحات</button>
+            <button id="btnFocusMode" class="qn-item" title="Alt+F — إخفاء اللوحات وإبقاء الشاشات">وضع التركيز</button>
+          </div>
+        </details>
+      </nav>
+
+      <a class="btn ghost iconbtn" href="/remote.html" target="_blank" rel="noopener" title="صفحة التحكم بالهاتف"><span class="ic">📱</span><span class="lbl">هاتف</span></a>
+    </div>
+  </header>
+
+  <div id="appErrorBox" style="display:none;margin:10px 14px;padding:10px 12px;border:1px solid #a33;background:#3a1418;color:#ffd7d7;border-radius:8px;font:13px/1.5 sans-serif;white-space:pre-wrap"></div>
+
+  <main class="layout" id="studioLayout">
+    <section class="panel span2 monitors-panel" id="monitorsPanel">
+      <div class="panel-title-row">
+        <h2>Preview / Program</h2>
+        <div class="hint inline-hint">المعاينة (أخضر) يسار والبرنامج (أحمر) يمين — على الهواء دائمًا</div>
+      </div>
+      <div class="monitors">
+        <div class="monitor">
+          <div class="monitor-label">Preview (المشهد التالي)</div>
+          <div class="canvas-wrap">
+            <canvas id="previewCanvas" width="1280" height="720"></canvas>
+            <div class="dom-layers" id="previewDomLayers"></div>
+            <canvas id="previewTopCanvas" class="top-canvas" width="1280" height="720"></canvas>
+          </div>
+          <div class="monitor-meta" id="previewMeta">-</div>
+        </div>
+        <div class="monitor program">
+          <div class="monitor-label">Program (الإخراج المباشر)</div>
+          <div class="canvas-wrap">
+            <canvas id="programCanvas" width="1280" height="720"></canvas>
+            <div class="dom-layers" id="programDomLayers"></div>
+            <canvas id="programTopCanvas" class="top-canvas" width="1280" height="720"></canvas>
+          </div>
+          <div class="monitor-meta" id="programMeta">-</div>
+        </div>
+      </div>
+      <div class="row wrap transition-bar">
+        <button id="btnCut" class="btn primary big">CUT</button>
+        <button id="btnAuto" class="btn big">AUTO</button>
+        <label class="inline">الانتقال
+          <select id="transitionType">
+            <option value="cut">Cut</option>
+            <option value="fade">Fade</option>
+            <option value="wipe">Wipe</option>
+            <option value="stinger">Stinger</option>
+          </select>
+        </label>
+        <label class="inline">المدة (ms)
+          <input id="transitionDuration" type="number" min="100" max="5000" step="100" value="700" />
+        </label>
+        <label class="inline">Stinger فيديو
+          <select id="stingerSelect"><option value="">(اختر فيديو Stinger)</option></select>
+        </label>
+        <button id="btnPlayPause" class="btn">تشغيل/إيقاف ملفات البرنامج</button>
+        <div id="transitionProgress" class="transition-progress" style="display:none;flex:1;min-width:120px;align-self:center;">
+          <div style="flex:1;height:8px;background:#1b2634;border-radius:4px;overflow:hidden;"><div id="transitionBar" style="width:0%;height:100%;background:#4da3ff;transition:width .05s linear;"></div></div>
+        </div>
+        <button id="btnFTB" class="btn danger">Fade To Black</button>
+        <label class="inline tbar-wrap" title="T-Bar: اسحب يدويًا للانتقال بين Program و Preview — الوصول للنهاية يثبّت المشهد">
+          T-Bar
+          <input id="tbar" type="range" min="0" max="1000" step="1" value="0" style="width:150px;accent-color:#ff4d4d" />
+          <span id="tbarVal" class="pill">0%</span>
+        </label>
+      </div>
+
+      <!-- Advanced switching tools, folded away so the main row stays readable. -->
+      <details class="mini-details">
+        <summary>أدوات إضافية — MultiView / Replay</summary>
+        <div class="row wrap transition-bar" style="margin-top:8px">
+          <button id="btnOpenMultiview" class="btn">MultiView</button>
+          <button id="btnReplayToggle" class="btn">Replay: متوقف</button>
+          <label class="inline" style="flex-direction:row;align-items:center;gap:6px">نافذة
+            <select id="replayLength">
+              <option value="10000">10 ث</option>
+              <option value="30000" selected>30 ث</option>
+              <option value="60000">60 ث</option>
+              <option value="120000">120 ث</option>
+            </select>
+            <span id="replayLenLabel" class="pill">30ث</span>
+          </label>
+          <div class="meter" style="min-width:110px"><i id="replayMeter" class="meter-fill"></i></div>
+          <button id="btnSaveReplay" class="btn">حفظ Replay</button>
+          <span id="replayStatus" class="pill">Replay: متوقف</span>
+        </div>
+      </details>
+      <details class="hint-details">
+        <summary>تفاصيل الانتقالات و Replay</summary>
+        <p class="hint">الانتقالات تطبق بين مشهد Program الحالي ومشهد Preview. Stinger يستخدم فيديو مرفوع (يفضل WebM مع شفافية). FTB يخرج الشاشة للسواد. <b>MultiView</b> يفتح شاشة مراقبة متعددة (4/9/16 مشهد + Tally) وتعمل خلاياها كأزرار معاينة. <b>Replay</b> يخزّن نافذة متحدة الاتجاه (10–120 ث) ويحفظها كملف WebM صالح — الفتح لا يحتاج نافذة الإخراج.</p>
+      </details>
+    </section>
+
+    <details class="panel span2" data-panel="dock" open>
+      <summary class="panel-head">
+        <span class="ph-title">Input Dock (مصغّرات المدخلات الحية)</span>
+        <span class="ph-note">أخضر = Preview · أحمر = Program — نقرة للمعاينة، زر أيمن للمخرج</span>
+      </summary>
+      <div id="inputDock" class="input-dock"></div>
+    </details>
+
+    <details class="panel" data-panel="sources" open>
+      <summary class="panel-head"><span class="ph-title">1) مصادر المدخلات</span></summary>
+      <div class="row">
+        <label class="btn file-btn">إضافة فيديو<input id="videoFiles" type="file" accept="video/*" multiple hidden /></label>
+        <label class="btn file-btn">إضافة صورة/لوغو<input id="imageFiles" type="file" accept="image/*" multiple hidden /></label>
+        <button id="btnAddWebcam" class="btn">كاميرا ويب</button>
+        <button id="btnAddCapture" class="btn">USB Capture</button>
+        <button id="btnAddMic" class="btn">ميكروفون / صوت USB</button>
+        <button id="btnAddUrl" class="btn">مصدر رابط (URL)</button>
+        <button id="btnAddBrowser" class="btn">Browser Input</button>
+        <button id="btnAddPlaylist" class="btn">Playlist</button>
+        <button id="btnAddDesktop" class="btn">مشاركة الشاشة</button>
+      </div>
+      <p class="hint">USB Capture يظهر غالبًا كجهاز كاميرا + جهاز صوت. أضفه كمصدر فيديو، ثم أضف الصوت من زر الميكروفون إذا لزم. يمكن أيضًا إضافة روابط فيديو/صورة/صفحة ويب وقائمة تشغيل.</p>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">
+        <input id="netUrl" type="text" placeholder="rtsp://192.168.1.10:554/stream  ·  srt://host:9000  ·  rtmp://...  ·  http://..." style="flex:1;min-width:250px" />
+        <select id="netMode" title="وضع الترميز">
+          <option value="auto">تلقائي (نسخ إن كان H.264)</option>
+          <option value="copy">نسخ سريع (H.264 فقط)</option>
+          <option value="transcode">ترميز x264 (توافق كامل)</option>
+        </select>
+        <label class="inline" style="flex-direction:row;align-items:center;gap:4px"><input id="netLoop" type="checkbox" /> تكرار</label>
+        <button id="btnAddNet" class="btn primary">إضافة مصدر شبكة</button>
+      </div>
+      <p class="hint">مصادر الشبكة (RTSP / SRT / RTMP / UDP / HTTP) تُسحب عبر FFmpeg المدمّج وتُشغَّل هنا مباشرة. NDI يحتاج جسرًا خارجيًا — استخدم صف NDI أدناه لتشغيل الجسر تلقائيًا.</p>
+      <div class="row wrap ndi-row">
+        <span class="pill">NDI</span>
+        <input id="ndiSource" type="text" placeholder="اسم مصدر NDI (مثال: DESKTOP (OBS))" style="flex:1;min-width:200px" />
+        <select id="ndiProtocol"><option value="srt">SRT</option><option value="rtsp">RTSP</option></select>
+        <input id="ndiPort" type="number" placeholder="منفذ (تلقائي)" style="width:120px" />
+        <button id="btnNdiStart" class="btn small">تشغيل الجسر + إضافة المصدر</button>
+        <button id="btnNdiStop" class="btn small ghost" disabled>إيقاف الجسر</button>
+        <button id="btnNdiHelp" class="btn small ghost">إعداد الأمر</button>
+      </div>
+      <div id="ndiPanel" class="subpanel" style="display:none">
+        <label class="inline grow">أمر جسر NDI (استخدم {source} و{port})
+          <input id="ndiCommand" type="text" dir="ltr" placeholder='ndi2srt.exe -s "{source}" -p {port}' style="direction:ltr" />
+        </label>
+        <div class="row wrap">
+          <button id="btnNdiSave" class="btn small">حفظ الأمر</button>
+          <button id="btnNdiRefresh" class="btn small ghost">تحديث الحالة</button>
+          <span id="ndiHint" class="hint"></span>
+        </div>
+        <pre id="ndiLog" class="logs"></pre>
+      </div>
+      <div id="inputsList" class="sources"></div>
+    </details>
+
+    <details class="panel" data-panel="scenes" open>
+      <summary class="panel-head"><span class="ph-title">2) المشاهد والطبقات (Scenes / Layers)</span></summary>
+      <div class="row wrap">
+        <label class="inline">المشهد النشط (Preview)
+          <select id="sceneSelect"></select>
+        </label>
+        <button id="btnAddScene" class="btn">+ مشهد</button>
+        <button id="btnDupScene" class="btn">نسخ المشهد</button>
+        <button id="btnDeleteScene" class="btn ghost">حذف</button>
+      </div>
+      <div class="row wrap">
+        <label class="inline grow">اسم المشهد
+          <input id="sceneName" type="text" />
+        </label>
+        <label class="inline">دقة الإخراج
+          <select id="resolutionSelect">
+            <option value="1920x1080">1920x1080 (FHD)</option>
+            <option value="1280x720">1280x720 (HD)</option>
+            <option value="3840x2160">3840x2160 (4K)</option>
+          </select>
+        </label>
+        <label class="inline">FPS
+          <select id="fpsSelect">
+            <option value="30">30</option>
+            <option value="25">25</option>
+            <option value="60">60</option>
+          </select>
+        </label>
+      </div>
+      <div class="layers">
+        <div class="layers-head">
+          <span>طبقات المشهد (الأعلى = أمام)</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button id="btnAddTextLayer" class="btn small">+ عنوان</button>
+            <button id="btnDupLayer" class="btn small">نسخ طبقة</button>
+          </div>
+        </div>
+        <div id="layersList" class="layers-list"></div>
+      </div>
+      <div id="layerInspector" class="layer-inspector">
+        <div class="hint" id="layerInspectorEmpty">اختر طبقة من القائمة لتعديل خصائصها.</div>
+        <div id="layerInspectorBody" style="display:none">
+          <div class="row wrap" style="margin-top:8px">
+            <label class="inline grow">اسم الطبقة<input id="liName" type="text" /></label>
+            <label class="inline">الشفافية<input id="liOpacity" type="range" min="0" max="1" step="0.01" /></label>
+            <label class="inline">Fit
+              <select id="liFit"><option value="contain">Contain</option><option value="cover">Cover</option></select>
+            </label>
+            <label class="inline check"><input id="liVisible" type="checkbox" /> ظاهر</label>
+          </div>
+          <div class="row wrap">
+            <label class="inline">X<input id="liX" type="number" step="1" /></label>
+            <label class="inline">Y<input id="liY" type="number" step="1" /></label>
+            <label class="inline">W<input id="liW" type="number" step="1" /></label>
+            <label class="inline">H<input id="liH" type="number" step="1" /></label>
+            <button id="btnLayerFill" class="btn small">ملء الشاشة</button>
+            <button id="btnLayerCenter" class="btn small">توسيط</button>
+            <button id="btnLayerDelete" class="btn small ghost">حذف الطبقة</button>
+          </div>
+          <div class="row wrap" style="margin-top:6px;border-top:1px solid #24303f;padding-top:6px">
+            <label class="inline">تكبير %<input id="liZoom" type="number" min="5" max="800" step="1" value="100" /></label>
+            <label class="inline">تمطيط X %<input id="liSx" type="number" min="5" max="800" step="1" value="100" /></label>
+            <label class="inline">تمطيط Y %<input id="liSy" type="number" min="5" max="800" step="1" value="100" /></label>
+            <label class="inline">تدوير °<input id="liRot" type="number" min="-360" max="360" step="1" value="0" /></label>
+            <label class="inline" title="ترتيب الطبقة: 1 = الأسفل">Z<input id="liZ" type="number" min="1" step="1" style="width:56px" /></label>
+          </div>
+          <div class="row wrap">
+            <label class="inline">قص علوي %<input id="liCropT" type="number" min="0" max="95" step="1" value="0" /></label>
+            <label class="inline">قص سفلي %<input id="liCropB" type="number" min="0" max="95" step="1" value="0" /></label>
+            <label class="inline">قص يسار %<input id="liCropL" type="number" min="0" max="95" step="1" value="0" /></label>
+            <label class="inline">قص يمين %<input id="liCropR" type="number" min="0" max="95" step="1" value="0" /></label>
+            <button id="btnLayerZoomIn" class="btn small" title="تكبير +10%">+10%</button>
+            <button id="btnLayerZoomOut" class="btn small" title="تصغير −10%">−10%</button>
+            <button id="btnLayerResetXf" class="btn small">إعادة ضبط التحويل</button>
+          </div>
+          <div id="liTextFields" class="row wrap" style="display:none">
+            <label class="inline grow">النص<input id="liText" type="text" /></label>
+            <label class="inline">حجم الخط<input id="liFontSize" type="number" min="10" max="200" /></label>
+            <label class="inline">لون النص<input id="liColor" type="text" placeholder="#ffffff" /></label>
+            <label class="inline grow">خلفية<input id="liBg" type="text" placeholder="rgba(0,0,0,0.45)" /></label>
+          </div>
+          <div id="liChromaFields" class="row wrap" style="display:none">
+            <label class="inline check"><input id="liChromaOn" type="checkbox" /> Chroma Key (أخفِ الخلفية)</label>
+            <label class="inline">لون المفتاح<input id="liChromaColor" type="color" value="#00b140" /></label>
+            <label class="inline">التشابه<input id="liChromaSim" type="range" min="0" max="1" step="0.01" value="0.3" /></label>
+            <label class="inline">النعومة<input id="liChromaSmooth" type="range" min="0.01" max="0.6" step="0.01" value="0.15" /></label>
+            <label class="inline check"><input id="liChromaSpill" type="checkbox" checked /> Spill</label>
+            <button id="btnChromaPick" class="btn small">التقاط لون الخلفية</button>
+            <span class="hint" id="liChromaHint">فعّل المفتاح ثم اضبط التشابه حتى تختفي الخلفية الخضراء/الزرقاء.</span>
+          </div>
+        </div>
+      </div>
+      <p class="hint">كل طبقة يمكن أن تكون فيديو/كاميرا/صورة/عنوان. استخدم العين للإظهار/الإخفاء، والسهام للترتيب. عدّل خصائص الطبقة المحددة من لوحة الخصائص.</p>
+    </details>
+
+    <details class="panel" data-panel="gt">
+      <summary class="panel-head">
+        <span class="ph-title">2.7) القوالب الجرافيكية (GT)</span>
+        <span id="gtTarget" class="pill">قالب جديد</span>
+      </summary>
+      <div class="row wrap">
+        <label class="inline grow">القالب<select id="gtTemplate"></select></label>
+        <button id="btnAddGt" class="btn small">أضف إلى Preview</button>
+        <button id="btnGtDetach" class="btn small ghost">فصل (قالب جديد)</button>
+      </div>
+      <div id="gtFields" class="gt-fields"></div>
+      <p class="hint">القوالب تُرسم على كانفاس البرنامج — لذلك تظهر في التسجيل والبث وإخراج HDMI. حدّد طبقة قالب من قائمة الطبقات لتعديل حقولها مباشرة على الهواء (Live).</p>
+    </details>
+
+    <details class="panel" data-panel="overlays">
+      <summary class="panel-head"><span class="ph-title">2.5) Overlays (قنوات علوية مستقلة)</span></summary>
+      <p class="hint">قنوات Overlay تظهر فوق Program مثل شعارات/Lower Third بغض النظر عن المشهد الحالي. اختر مصدرًا ثم فعّل القناة.</p>
+      <div id="overlaysList" class="overlay-list"></div>
+    </details>
+
+    <details class="panel" data-panel="audio">
+      <summary class="panel-head"><span class="ph-title">3) Audio Mixer (خلط صوتي + مؤشرات)</span></summary>
+      <div class="row wrap" style="margin-bottom:6px">
+        <button id="btnMonitor" class="btn small">مراقبة محلية: متوقفة</button>
+        <label class="inline">مستوى المراقبة<input id="monitorVol" type="range" min="0" max="1.5" step="0.01" value="0.9" /></label>
+        <span class="hint">المراقبة تخرج للسماعات فقط. زر <b>Solo</b> يرسل قناة واحدة للمراقبة دون التأثير على البث/التسجيل. استخدم سماعات لتجنّب التغذية الراجعة.</span>
+      </div>
+      <div id="mixerList" class="mixer-list"></div>
+      <div class="master-box">
+        <div class="master-row">
+          <span>Master</span>
+          <input id="masterVolume" type="range" min="0" max="1.5" step="0.01" value="1" />
+          <span id="masterVolLabel">100%</span>
+        </div>
+        <div class="meter"><div id="masterMeter" class="meter-fill"></div></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="inline check"><input id="afvToggle" type="checkbox" checked /> Audio Follow Video (AFV) — كتم/تشغيل صوت مصادر المشهد تلقائيًا حسب Program</label>
+      </div>
+      <div class="bus-block">
+        <div class="bus-head">
+          <b>Audio Buses</b>
+          <span class="hint">كل Bus مزيج له Fader و Meter و مسار إخراج مستقل. أزرار <code>M</code> <code>1</code> <code>2</code> في صف القناة تحدد أي Bus يتغذى منها.</span>
+        </div>
+        <div id="busList" class="bus-list"></div>
+      </div>
+      <p class="hint">المؤشرات تعمل بعد "تفعيل محرك الصوت". يدعم أيضًا AFV (بسيط) لتتبع صوت مصادر الفيديو/الكاميرا مع مشهد البرنامج، وفلاتر لكل قناة (HPF/LPF + EQ ثلاثي + Compressor) عبر زر <b>FX</b>.</p>
+    </details>
+
+    <details class="panel" data-panel="stream">
+      <summary class="panel-head"><span class="ph-title">4) التسجيل و البث (RTMP)</span></summary>
+      <div class="subpanel">
+        <div class="row wrap">
+          <button id="btnStartRec" class="btn danger">بدء التسجيل (MP4)</button>
+          <button id="btnStopRec" class="btn" disabled>إيقاف وحفظ</button>
+          <span id="recStatus" class="pill">التسجيل: متوقف</span>
+          <span class="hint">عند بدء التسجيل يفتح المتصفح نافذة لاختيار <b>مكان حفظ الملف</b> بصيغة <b>MP4</b> (Chrome/Edge).</span>
+        </div>
+        <div class="row wrap" style="margin-top:8px">
+          <label class="inline grow">النافذة الصوتية للتسجيل / البث / HDMI
+            <select id="streamBusSelect"></select>
+          </label>
+          <span class="hint">Master هو المزج الكامل؛ اختر Bus آخر لمزج نظيف (بدون ميكروفون مثلًا).</span>
+        </div>
+      </div>
+      <div class="subpanel">
+        <div class="row wrap">
+          <label class="inline grow">RTMP URL
+            <input id="rtmpUrl" type="text" placeholder="rtmp://a.rtmp.youtube.com/live2/xxxx-xxxx" />
+          </label>
+          <button id="btnStartStream" class="btn danger">بدء البث</button>
+          <button id="btnStopStream" class="btn" disabled>إيقاف البث</button>
+          <span id="streamStatus" class="pill">البث: متوقف</span>
+        </div>
+        <p class="hint">البث RTMP يتم عبر السيرفر المحلي + FFmpeg (يجب أن يكون ffmpeg مثبتًا وموجودًا في PATH). المتصفح يرسل WebM chunks للسيرفر.</p>
+        <pre id="streamLogs" class="logs"></pre>
+      </div>
+    </details>
+
+    <details class="panel span2" data-panel="controllers">
+      <summary class="panel-head">
+        <span class="ph-title">5) التحكم الخارجي (MIDI / HID / Gamepad)</span>
+        <span id="ctrlStatus" class="pill">غير متصل</span>
+      </summary>
+      <div class="row wrap">
+        <button id="btnMidiOn" class="btn small">تفعيل MIDI</button>
+        <button id="btnHidAdd" class="btn small">إضافة جهاز HID</button>
+        <button id="btnGamepadOn" class="btn small">تفعيل Gamepad</button>
+        <button id="btnCtrlClear" class="btn small ghost">مسح كل الارتباطات</button>
+      </div>
+      <p class="hint">يعمل في Chrome/Edge. MIDI يستمع لكل الأجهزة تلقائيًا. HID يطلب جهازًا واحدًا في كل مرة ويحتاج نقرة إذن. الارتباطات تُحفظ محليًا وتُستعاد عند إعادة التحميل.</p>
+      <div id="ctrlDevices" class="ctrl-devices"></div>
+      <div class="subpanel">
+        <div class="row wrap">
+          <label class="inline">الحدث
+            <select id="ctrlCmd">
+              <option value="cut">CUT — نقل Preview للمخرج</option>
+              <option value="auto">AUTO — انتقال</option>
+              <option value="ftb">Fade To Black</option>
+              <option value="playPause">تشغيل/إيقاف وسائط البرنامج</option>
+              <option value="record">بدء/إيقاف التسجيل</option>
+              <option value="stream">بدء/إيقاف البث</option>
+              <option value="sceneNext">المشهد التالي</option>
+              <option value="scenePrev">المشهد السابق</option>
+              <option value="overlay1">Overlay 1</option>
+              <option value="overlay2">Overlay 2</option>
+              <option value="overlay3">Overlay 3</option>
+              <option value="overlay4">Overlay 4</option>
+              <option value="mute">كتم المصدر</option>
+              <option value="solo">Solo المصدر</option>
+              <option value="volume">مستوى المصدر</option>
+              <option value="inputToPreview">المصدر → Preview</option>
+              <option value="inputToProgram">المصدر → Program</option>
+              <option value="masterVolume">Master Volume (فيدر)</option>
+              <option value="tbar">T-Bar (فيدر)</option>
+            </select>
+          </label>
+          <label class="inline">المصدر (للأوامر المرتبطة بمصدر)
+            <select id="ctrlInput"><option value="">— بدون —</option></select>
+          </label>
+          <label class="inline">النمط
+            <select id="ctrlMode">
+              <option value="trigger">زر / مفتاح (Toggle)</option>
+              <option value="momentary">لحظي (اضغط للتفعيل، اترك للإيقاف)</option>
+              <option value="fader">فيدر (0–100%)</option>
+            </select>
+          </label>
+          <button id="btnCtrlLearn" class="btn small">تعلّم — استمع للإدخال التالي</button>
+        </div>
+        <div id="ctrlBindings" class="ctrl-bindings"></div>
+      </div>
+    </details>
+
+    <details class="panel span2" data-panel="notes">
+      <summary class="panel-head"><span class="ph-title">ملاحظات HDMI / التشغيل والاختصارات</span></summary>
+      <ul class="notes">
+        <li>لإخراج نظيف على HDMI: افتح نافذة الإخراج، انقلها لشاشة HDMI، ثم اضغط F11 (Full Screen).</li>
+        <li>نافذة الإخراج تعرض فقط فيديو البرنامج المركّب (بدون قوائم).</li>
+        <li>استخدم المنفذ الذي شغّلت به السيرفر (مثال: <b>8910</b>).</li>
+        <li>اختصارات التشغيل: <b>Space</b> تشغيل/إيقاف، <b>C</b> Cut، <b>A</b> Auto، <b>O</b> فتح الإخراج.</li>
+        <li>اختصارات اللوحات: <b>Alt+1..7</b> فتح/الانتقال للوحة، <b>Alt+F</b> وضع التركيز، <b>Alt+E</b> فتح الكل، <b>Alt+0</b> طيّ الكل.</li>
+      </ul>
+    </details>
+  </main>
+
+  <script>
+    window.addEventListener('error', function(e){
+      var b=document.getElementById('appErrorBox'); if(!b) return;
+  b.style.display='block'; b.textContent='خطأ JS: ' + (e && e.message ? e.message : e) + (e && e.filename ? '\n' + e.filename + ':' + (e.lineno||'') : '');
+    });
+    window.addEventListener('unhandledrejection', function(e){
+      var b=document.getElementById('appErrorBox'); if(!b) return;
+  b.style.display='block'; b.textContent='خطأ Promise: ' + (e && e.reason ? (e.reason.message || e.reason) : e);
+    });
+  </script>
+  <script src="/vendor/mpegts.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // Detect outdated code: if any file changed on the server after this page loaded,
+    // show a banner asking to reload (prevents "buttons don't work" from stale cache).
+    (function(){
+      var base = null;
+      function showUpdate(){
+        if (document.getElementById('codeUpdateBar')) return;
+        var bar = document.createElement('div');
+        bar.id = 'codeUpdateBar';
+        bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#1d4ed8;color:#fff;padding:10px 16px;font:14px/1.4 sans-serif;text-align:center;cursor:pointer;direction:rtl;box-shadow:0 2px 8px rgba(0,0,0,.4)';
+        bar.textContent = 'تم تحديث كود البرنامج — اضغط هنا لإعادة تحميل الصفحة (Ctrl+F5)';
+        bar.onclick = function(){ location.reload(); };
+        document.body.appendChild(bar);
+      }
+      function check(){
+        fetch('/__version', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(v){
+          var sig = (v.app||0) + '|' + (v.html||0) + '|' + (v.out||0);
+          if (base === null) { base = sig; return; }
+          if (sig !== base) showUpdate();
+        }).catch(function(){});
+      }
+      check();
+      setInterval(check, 5000);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0d1219" />
+<title>VMix Lite — تحكم عن بعد</title>
+<style>
+  *{box-sizing:border-box}
+  :root{--bg:#0d1219;--panel:#171e28;--panel2:#1d2733;--line:#2b3a4d;--text:#e8eef7;--muted:#9db0c6;
+        --accent:#2f8cff;--ok:#2ea86a;--bad:#d35b5b;--prev:#1f67c7}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+            font-family:Tahoma,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+  header{position:sticky;top:0;z-index:10;background:rgba(13,18,25,.97);
+         border-bottom:1px solid var(--line);padding:10px 12px;
+         display:flex;align-items:center;justify-content:space-between;gap:10px}
+  h1{margin:0;font-size:16px;font-weight:700}
+  .sub{font-size:11px;color:var(--muted);margin-top:2px}
+  .pill{padding:5px 9px;border-radius:999px;background:#243244;border:1px solid #36506d;
+        font-size:11px;white-space:nowrap}
+  .pill.ok{background:#183a29;border-color:#2f7a57;color:#b9f0d2}
+  .pill.bad{background:#3a1d1d;border-color:#7a3a3a;color:#f2caca}
+  main{padding:10px 10px 40px;display:flex;flex-direction:column;gap:12px;max-width:760px;margin:0 auto}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+  h2{margin:0 0 8px;font-size:13px;color:#cfe0f4;font-weight:700}
+  .grid{display:grid;gap:8px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  button{font-family:inherit;border:1px solid #3a4d63;background:#273548;color:var(--text);
+         border-radius:10px;padding:14px 8px;font-size:15px;font-weight:700;cursor:pointer;
+         min-height:52px;transition:filter .1s, transform .05s}
+  button:active{transform:scale(.97);filter:brightness(1.15)}
+  button.on{background:#12833f;border-color:#31d15f;box-shadow:0 0 10px rgba(49,209,95,.45)}
+  button.prev{background:#123f83;border-color:#3a8dff;box-shadow:0 0 10px rgba(58,141,255,.4)}
+  button.danger{background:#8f3131;border-color:#c75a5a}
+  button.danger.on{background:#a33232;border-color:#ff7a7a;box-shadow:0 0 10px rgba(255,122,122,.45)}
+  button.big{font-size:22px;padding:20px 8px;letter-spacing:.06em}
+  button.wide{width:100%}
+  .rowbtns{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+  .status{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  .status b{color:var(--text)}
+  .src{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;
+       background:var(--panel2);border:1px solid #2b394b;border-radius:8px;padding:7px 9px;margin-bottom:6px}
+  .src .nm{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .src .nm small{display:block;color:var(--muted);font-size:10px}
+  .src button{min-height:40px;padding:8px 10px;font-size:12px;min-width:74px}
+  .hint{color:var(--muted);font-size:11px;line-height:1.6;margin:6px 0 0}
+  code{background:#0b1017;border:1px solid #2a394c;border-radius:4px;padding:1px 5px;
+       font-size:11px;direction:ltr;unicode-bidi:isolate}
+  .empty{color:var(--muted);font-size:12px;padding:6px 2px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>VMix Lite — تحكم</h1>
+    <div class="sub" id="conn">جارٍ الاتصال…</div>
+  </div>
+  <span id="live" class="pill">—</span>
+</header>
+
+<main>
+  <section>
+    <h2>Program</h2>
+    <div class="status" id="status"></div>
+    <div class="grid g3" style="margin-top:10px">
+      <button class="big" id="bCut">CUT</button>
+      <button class="big" id="bAuto">AUTO</button>
+      <button class="big" id="bFtb">FTB</button>
+    </div>
+    <div class="grid g2" style="margin-top:8px">
+      <button id="bPlay">تشغيل / إيقاف</button>
+      <button id="bOut">فتح الإخراج</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>المشاهد</h2>
+    <div class="grid g3" id="scenes"></div>
+    <div class="grid g3" style="margin-top:8px">
+      <button id="bPrevScene">◀ السابق</button>
+      <button id="bNextScene">التالي ▶</button>
+      <button id="bAddScene">+ مشهد</button>
+    </div>
+    <p class="hint">النقر على مشهد يضعه في <b>Preview</b>. استخدم CUT / AUTO لإرساله إلى الهواء.</p>
+  </section>
+
+  <section>
+    <h2>المصادر → المشاهد</h2>
+    <div id="inputs"><div class="empty">لا توجد مصادر — أضِفها من صفحة الاستوديو.</div></div>
+  </section>
+
+  <section>
+    <h2>Overlays</h2>
+    <div class="grid g4" id="overlays"></div>
+  </section>
+
+  <section>
+    <h2>التسجيل والبث</h2>
+    <div class="grid g2">
+      <button id="bRec" class="danger">تسجيل</button>
+      <button id="bStream" class="danger">بث RTMP</button>
+    </div>
+    <div class="grid g2" style="margin-top:8px">
+      <button id="bAudio">تفعيل الصوت</button>
+      <button id="bMuteAll">كتم الكل</button>
+    </div>
+    <p class="hint">البث RTMP يتطلب <code>ffmpeg</code> (مدمج في <code>tools/ffmpeg</code>) ورابط RTMP مُدخلًا في صفحة الاستوديو.</p>
+  </section>
+
+  <section>
+    <h2>واجهة API (لـ Stream Deck / Companion)</h2>
+    <p class="hint">
+      أمر واحد فقط:<br />
+      <code>POST /api/control</code> مع <code>{"action":"cut"}</code><br />
+      الحالة: <code>GET /api/control/state</code> ·
+      الأفعال: <code>GET /api/control/actions</code><br />
+      مثال Companion: <code>curl -X POST -d '{"action":"scene","args":{"index":2,"take":true}}' http://&lt;PC&gt;:8910/api/control</code>
+    </p>
+  </section>
+</main>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  let S = null;
+
+  async function send(action, args){
+    try {
+      const r = await fetch('/api/control', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ action, args: args || {} })
+      });
+      const j = await r.json().catch(()=>({ok:false}));
+      if (!j.ok) flash(j.error || 'فشل الأمر');
+      await pull();
+      return j;
+    } catch(e){ flash('تعذر الاتصال بالسيرفر'); }
+  }
+
+  let flashTimer = null;
+  function flash(msg){
+    $('conn').textContent = msg;
+    $('conn').style.color = '#ff9a9a';
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(()=>{ $('conn').style.color=''; renderConn(); }, 2500);
+  }
+
+  async function pull(){
+    try {
+      const r = await fetch('/api/control/state', { cache:'no-store' });
+      const j = await r.json();
+      S = j;
+      renderConn();
+      render();
+    } catch(e){ $('conn').textContent = 'السيرفر غير متاح'; }
+  }
+
+  function renderConn(){
+    if (!S) return;
+    const n = S.connected || 0;
+    $('conn').innerHTML = n > 0
+      ? 'الاستوديو متصل · <b>' + n + '</b> نافذة تحكم'
+      : '<b style="color:#ffb84d">افتح صفحة الاستوديو أولًا</b> (من دونها لا تصل الأوامر)';
+    $('live').textContent = 'ffmpeg: ' + (S.ffmpeg && S.ffmpeg.available ? 'جاهز' : 'غير موجود');
+    $('live').className = 'pill ' + (S.ffmpeg && S.ffmpeg.available ? 'ok' : 'bad');
+  }
+
+  function render(){
+    const s = S && S.state;
+    if (!s) { $('status').innerHTML = '<span class="empty">بانتظار حالة الاستوديو…</span>'; return; }
+
+    $('status').innerHTML =
+      '<span>Preview: <b>' + esc(s.preview ? s.preview.name : '—') + '</b></span>' +
+      '<span>Program: <b>' + esc(s.program ? s.program.name : '—') + '</b></span>' +
+      '<span>انتقال: <b>' + esc(s.transition) + '</b></span>' +
+      '<span>تسجيل: <b style="color:' + (s.recording?'#ff8a8a':'#9db0c6') + '">' + (s.recording?'يعمل':'متوقف') + '</b></span>' +
+      '<span>بث: <b style="color:' + (s.streaming?'#ff8a8a':'#9db0c6') + '">' + (s.streaming?'يعمل':'متوقف') + '</b></span>' +
+      '<span>صوت: <b>' + (s.audio && s.audio.enabled ? 'مفعّل':'مطفأ') + '</b></span>';
+
+    $('bFtb').classList.toggle('on', !!s.ftb);
+    $('bFtb').textContent = s.ftb ? 'FTB ✓' : 'FTB';
+    $('bRec').classList.toggle('on', !!s.recording);
+    $('bRec').textContent = s.recording ? 'إيقاف التسجيل' : 'تسجيل';
+    $('bStream').classList.toggle('on', !!s.streaming);
+    $('bStream').textContent = s.streaming ? 'إيقاف البث' : 'بث RTMP';
+    $('bAudio').classList.toggle('on', !!(s.audio && s.audio.enabled));
+
+    // scenes
+    const sc = $('scenes');
+    sc.innerHTML = '';
+    (s.scenes || []).forEach(function(x){
+      const b = document.createElement('button');
+      b.textContent = x.name;
+      const isPvw = s.preview && s.preview.id === x.id;
+      const isPgm = s.program && s.program.id === x.id;
+      b.className = isPgm ? 'on' : (isPvw ? 'prev' : '');
+      b.title = (isPgm ? 'على الهواء' : isPvw ? 'في المعاينة' : 'اضغط للمعاينة');
+      b.onclick = function(){ send('scene', { index: x.i }); };
+      sc.appendChild(b);
+    });
+    if (!(s.scenes || []).length) sc.innerHTML = '<div class="empty">لا توجد مشاهد</div>';
+
+    // inputs
+    const box = $('inputs');
+    box.innerHTML = '';
+    const ins = (s.inputs || []).filter(function(i){ return i.hasVideo || i.type === 'image' || i.type === 'browser' || i.hasAudio; });
+    if (!ins.length) { box.innerHTML = '<div class="empty">لا توجد مصادر — أضِفها من صفحة الاستوديو.</div>'; }
+    ins.forEach(function(i){
+      const row = document.createElement('div'); row.className = 'src';
+      const nm = document.createElement('div'); nm.className = 'nm';
+      nm.innerHTML = esc(i.name) + '<small>' + esc(i.type) + (i.hasAudio ? ' · صوت' : '') + '</small>';
+
+      const p = document.createElement('button');
+      p.textContent = i.inPreview ? '✓ Preview' : 'Preview';
+      p.className = i.inPreview ? 'prev' : '';
+      p.onclick = function(){ send('inputToPreview', { input: i.i }); };
+
+      const g = document.createElement('button');
+      g.textContent = i.inProgram ? '✓ Program' : 'Program';
+      g.className = i.inProgram ? 'on' : '';
+      g.onclick = function(){ send('inputToProgram', { input: i.i }); };
+
+      row.append(nm, p, g);
+
+      if (i.hasAudio){
+        const m = document.createElement('button');
+        m.textContent = i.muted ? 'M ✓' : 'M';
+        m.className = i.muted ? 'danger on' : '';
+        m.style.minWidth = '46px';
+        m.onclick = function(){ send('mute', { input: i.i }); };
+        row.appendChild(m);
+        row.style.gridTemplateColumns = '1fr auto auto auto';
+      }
+      box.appendChild(row);
+    });
+
+    // overlays
+    const ov = $('overlays');
+    ov.innerHTML = '';
+    (s.overlays || []).forEach(function(o){
+      const b = document.createElement('button');
+      b.textContent = 'OVR ' + o.id;
+      b.className = o.active ? 'on' : '';
+      b.onclick = function(){ send('overlay', { id: o.id }); };
+      ov.appendChild(b);
+    });
+    if (!(s.overlays || []).length) ov.innerHTML = '<div class="empty">لا توجد قنوات</div>';
+  }
+
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  $('bCut').onclick = ()=>send('cut');
+  $('bAuto').onclick = ()=>send('auto');
+  $('bFtb').onclick = ()=>send('ftb');
+  $('bPlay').onclick = ()=>send('playPause');
+  $('bOut').onclick = ()=>send('outputOpen');
+  $('bPrevScene').onclick = ()=>send('scenePrev');
+  $('bNextScene').onclick = ()=>send('sceneNext');
+  $('bAddScene').onclick = ()=>send('addScene');
+  $('bRec').onclick = ()=>send('record');
+  $('bStream').onclick = ()=>send('stream');
+  $('bAudio').onclick = ()=>send('audioEnable');
+  $('bMuteAll').onclick = function(){
+    if (!S || !S.state) return;
+    const anyUnmuted = (S.state.inputs || []).some(i => i.hasAudio && !i.muted);
+    (S.state.inputs || []).forEach(function(i){
+      if (i.hasAudio) send('mute', { input: i.i, on: anyUnmuted });
+    });
+  };
+
+  pull();
+  setInterval(pull, 1000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# dependencies
+node_modules/
+
+# bundled FFmpeg binaries (~330 MB, exceeds GitHub's per-file limit).
+# Install FFmpeg locally and point the server at it when cloning.
+tools/ffmpeg/
+
+# scratch / local state
+_patch_app*.js
+ndi-bridge.json
+*.log
+recordings/
+*.webm
+*.mp4

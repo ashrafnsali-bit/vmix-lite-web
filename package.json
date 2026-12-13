@@ -1,0 +1,9 @@
+﻿{
+  "name": "vmix-lite-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simple web-based video mixer with clean HDMI output window",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
